@@ -18,6 +18,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/containeroo/kube-ephemeral-container-exporter/internal/metrics"
@@ -30,10 +31,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func TestPodReconcilerReconcile(t *testing.T) {
@@ -43,8 +43,7 @@ func TestPodReconcilerReconcile(t *testing.T) {
 	t.Run("pod not found", func(t *testing.T) {
 		t.Parallel()
 
-		scheme := newScheme(t)
-		kubeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
+		kubeClient := &podClient{}
 
 		promReg := prometheus.NewRegistry()
 		metricsReg := metrics.NewRegistry(promReg)
@@ -62,7 +61,10 @@ func TestPodReconcilerReconcile(t *testing.T) {
 			},
 		}
 
-		result, err := reconciler.Reconcile(context.Background(), req)
+		err := kubeClient.Get(t.Context(), req.NamespacedName, &corev1.Pod{})
+		require.True(t, apierrors.IsNotFound(err))
+
+		result, err := reconciler.Reconcile(t.Context(), req)
 		require.NoError(t, err)
 		assert.Equal(t, ctrl.Result{}, result)
 	})
@@ -106,11 +108,7 @@ func TestPodReconcilerReconcile(t *testing.T) {
 			},
 		}
 
-		scheme := newScheme(t)
-		kubeClient := fake.NewClientBuilder().
-			WithScheme(scheme).
-			WithObjects(pod).
-			Build()
+		kubeClient := &podClient{pod: pod}
 
 		promReg := prometheus.NewRegistry()
 		metricsReg := metrics.NewRegistry(promReg)
@@ -162,11 +160,7 @@ func TestPodReconcilerReconcile(t *testing.T) {
 			},
 		}
 
-		scheme := newScheme(t)
-		kubeClient := fake.NewClientBuilder().
-			WithScheme(scheme).
-			WithObjects(pod).
-			Build()
+		kubeClient := &podClient{pod: pod}
 
 		promReg := prometheus.NewRegistry()
 		metricsReg := metrics.NewRegistry(promReg)
@@ -211,66 +205,27 @@ func TestPodReconcilerReconcile(t *testing.T) {
 	})
 }
 
-func TestNewScheme(t *testing.T) {
-	t.Parallel()
-
-	scheme := newScheme(t)
-
-	pod := &corev1.Pod{}
-	gvks, _, err := scheme.ObjectKinds(pod)
-	require.NoError(t, err)
-	require.NotEmpty(t, gvks)
-
-	found := false
-	for _, gvk := range gvks {
-		if gvk.Group == "" && gvk.Version == "v1" && gvk.Kind == "Pod" {
-			found = true
-			break
-		}
-	}
-	assert.True(t, found)
-}
-
-func TestPodReconcilerNotFoundIsIgnored(t *testing.T) {
-	t.Parallel()
-	logger := logr.Discard()
-
-	scheme := newScheme(t)
-	kubeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
-
-	promReg := prometheus.NewRegistry()
-	metricsReg := metrics.NewRegistry(promReg)
-
-	reconciler := &PodReconciler{
-		KubeClient: kubeClient,
-		Logger:     &logger,
-		Metrics:    metricsReg,
-	}
-
-	req := ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Namespace: "ns1",
-			Name:      "does-not-exist",
-		},
-	}
-
-	_, err := reconciler.Reconcile(context.Background(), req)
-	require.NoError(t, err)
-
-	getErr := kubeClient.Get(context.Background(), req.NamespacedName, &corev1.Pod{})
-	assert.True(t, apierrors.IsNotFound(getErr))
-}
-
 func TestPodReconcilerSetupWithManager(t *testing.T) {
 	t.Skip("SetupWithManager is usually covered indirectly; skip unless you want an envtest-based manager test")
 }
 
-func newScheme(t *testing.T) *runtime.Scheme {
-	t.Helper()
+// podClient serves a single Pod for reconciler tests.
+type podClient struct {
+	client.Client
+	pod *corev1.Pod
+}
 
-	s := runtime.NewScheme()
-	err := corev1.AddToScheme(s)
-	require.NoError(t, err)
+// Get copies the matching Pod or returns a Kubernetes not-found error.
+func (c *podClient) Get(_ context.Context, key client.ObjectKey, obj client.Object, _ ...client.GetOption) error {
+	if c.pod == nil || client.ObjectKeyFromObject(c.pod) != key {
+		return apierrors.NewNotFound(corev1.Resource("pods"), key.Name)
+	}
 
-	return s
+	pod, ok := obj.(*corev1.Pod)
+	if !ok {
+		return fmt.Errorf("expected *corev1.Pod, got %T", obj)
+	}
+
+	c.pod.DeepCopyInto(pod)
+	return nil
 }
