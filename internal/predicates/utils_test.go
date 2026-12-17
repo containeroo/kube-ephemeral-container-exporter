@@ -46,7 +46,7 @@ func TestFilterFunctions(t *testing.T) {
 					APIVersion: "apps/v1",
 					Kind:       "ReplicaSet",
 					Name:       "debug-rs",
-					Controller: boolPtr(true),
+					Controller: new(true),
 				},
 			},
 		},

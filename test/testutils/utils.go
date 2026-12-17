@@ -41,11 +41,6 @@ func GenerateUniqueName(base string) string {
 	return fmt.Sprintf("%s-%s", base, uuid.New().String()[:5])
 }
 
-// Int32Ptr returns a pointer to the given int32 value.
-func Int32Ptr(i int32) *int32 {
-	return &i
-}
-
 // ScrapeMetrics fetches the exporter metrics endpoint.
 func ScrapeMetrics() (string, error) {
 	resp, err := http.Get("http://127.0.0.1:18080/metrics") // nolint:gosec

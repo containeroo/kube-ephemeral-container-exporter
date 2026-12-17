@@ -53,7 +53,7 @@ func TestEphemeralContainerChanges(t *testing.T) {
 					APIVersion: "apps/v1",
 					Kind:       "ReplicaSet",
 					Name:       "debug-rs",
-					Controller: boolPtr(true),
+					Controller: new(true),
 				},
 			},
 		},
@@ -143,7 +143,7 @@ func TestEphemeralContainerChanges(t *testing.T) {
 				APIVersion: "apps/v1",
 				Kind:       "ReplicaSet",
 				Name:       "other-rs",
-				Controller: boolPtr(true),
+				Controller: new(true),
 			},
 		}
 
@@ -182,8 +182,4 @@ func TestEphemeralContainerChanges(t *testing.T) {
 		e := event.GenericEvent{Object: podWithoutEphemeral}
 		assert.False(t, pred.Generic(e))
 	})
-}
-
-func boolPtr(v bool) *bool {
-	return &v
 }

@@ -70,7 +70,6 @@ func TestPodReconcilerReconcile(t *testing.T) {
 	t.Run("successful reconcile updates attached and running metrics", func(t *testing.T) {
 		t.Parallel()
 
-		controller := true
 		pod := &corev1.Pod{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-pod",
@@ -80,7 +79,7 @@ func TestPodReconcilerReconcile(t *testing.T) {
 						APIVersion: "apps/v1",
 						Kind:       "ReplicaSet",
 						Name:       "test-rs",
-						Controller: &controller,
+						Controller: new(true),
 					},
 				},
 			},

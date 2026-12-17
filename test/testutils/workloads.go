@@ -66,7 +66,7 @@ func CreateDeployment(ctx context.Context, namespace, name string, opts ...Optio
 		Labels:      map[string]string{"app": name},
 	}
 	spec := appsv1.DeploymentSpec{
-		Replicas: Int32Ptr(1),
+		Replicas: new(int32(1)),
 		Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": name}},
 		Template: corev1.PodTemplateSpec{
 			ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": name}},

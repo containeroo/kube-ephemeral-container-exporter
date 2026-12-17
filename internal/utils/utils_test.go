@@ -35,12 +35,12 @@ func TestResolvePodOwner(t *testing.T) {
 					{
 						Kind:       "ReplicaSet",
 						Name:       "demo-rs",
-						Controller: boolPtr(false),
+						Controller: new(false),
 					},
 					{
 						Kind:       "Deployment",
 						Name:       "demo",
-						Controller: boolPtr(true),
+						Controller: new(true),
 					},
 				},
 			},
@@ -59,7 +59,7 @@ func TestResolvePodOwner(t *testing.T) {
 					{
 						Kind:       "ReplicaSet",
 						Name:       "demo-rs",
-						Controller: boolPtr(false),
+						Controller: new(false),
 					},
 				},
 			},
@@ -144,7 +144,7 @@ func TestPodHasEphemeralContainers(t *testing.T) {
 						APIVersion: "apps/v1",
 						Kind:       "ReplicaSet",
 						Name:       "debug-rs",
-						Controller: boolPtr(true),
+						Controller: new(true),
 					},
 				},
 			},
@@ -182,8 +182,4 @@ func TestPodHasEphemeralContainers(t *testing.T) {
 		assert.True(t, PodHasEphemeralContainers(podWithEphemeral))
 		assert.False(t, PodHasEphemeralContainers(podWithoutEphemeral))
 	})
-}
-
-func boolPtr(v bool) *bool {
-	return &v
 }
